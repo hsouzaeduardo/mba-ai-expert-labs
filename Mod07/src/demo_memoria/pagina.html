@@ -1,0 +1,553 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Demo de memória</title>
+<style>
+  :root {
+    --fundo: #f5f6f8;
+    --superficie: #ffffff;
+    --texto: #1a1d21;
+    --suave: #5d6673;
+    --borda: #dde1e7;
+    --destaque: #2251cc;
+    --sobre-destaque: #ffffff;
+    --perigo: #b3261e;
+    --sobre-perigo: #ffffff;
+    --etiqueta: #eaf0ff;
+    --etiqueta-texto: #1d3f99;
+    --aviso: #fdecea;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --fundo: #101318;
+      --superficie: #181c23;
+      --texto: #e7eaef;
+      --suave: #9aa3b0;
+      --borda: #2b323c;
+      --destaque: #7aa2ff;
+      --sobre-destaque: #0b1020;
+      --perigo: #ff8f85;
+      --sobre-perigo: #2a0b08;
+      --etiqueta: #1f2a44;
+      --etiqueta-texto: #b6caff;
+      --aviso: #3a1c1a;
+    }
+  }
+
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+    background: var(--fundo);
+    color: var(--texto);
+  }
+  code, .mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 0.92em; }
+  h1, h2, p { margin: 0; }
+
+  .topo {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 6px 24px;
+    padding: 12px 24px;
+    background: var(--superficie);
+    border-bottom: 1px solid var(--borda);
+  }
+  .topo h1 { font-size: 18px; letter-spacing: -0.01em; }
+  .topo .titulo { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+  .topo p { color: var(--suave); font-size: 13.5px; }
+  .topo code { color: var(--texto); background: var(--fundo); border: 1px solid var(--borda); border-radius: 6px; padding: 1px 6px; }
+
+  main {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    max-width: 1320px;
+    margin: 0 auto;
+    padding: 16px 24px 20px;
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(300px, 2fr);
+    gap: 16px;
+  }
+  .painel {
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    background: var(--superficie);
+    border: 1px solid var(--borda);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  .barra {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--borda);
+  }
+  .barra h2 { font-size: 15px; }
+  .barra .empurra { margin-left: auto; }
+  .dica { color: var(--suave); font-size: 13px; }
+  .contagem { color: var(--suave); font-weight: 400; }
+
+  button {
+    font: inherit;
+    color: var(--texto);
+    background: var(--superficie);
+    border: 1px solid var(--borda);
+    border-radius: 8px;
+    padding: 6px 12px;
+    cursor: pointer;
+  }
+  button:hover:not(:disabled) { border-color: var(--suave); }
+  button:disabled { opacity: 0.55; cursor: default; }
+  button:focus-visible, textarea:focus-visible { outline: 2px solid var(--destaque); outline-offset: 2px; }
+  .primario { background: var(--destaque); border-color: var(--destaque); color: var(--sobre-destaque); font-weight: 600; }
+  .perigo { color: var(--perigo); }
+  .perigo.cheio { background: var(--perigo); border-color: var(--perigo); color: var(--sobre-perigo); font-weight: 600; }
+
+  .modos { display: inline-flex; padding: 2px; background: var(--fundo); border: 1px solid var(--borda); border-radius: 9px; }
+  .modos button { border: 0; background: transparent; padding: 4px 12px; border-radius: 7px; color: var(--suave); }
+  .modos button[aria-pressed="true"] { background: var(--superficie); color: var(--texto); font-weight: 600; box-shadow: 0 0 0 1px var(--borda); }
+
+  .erro {
+    margin: 10px 14px 0;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: var(--aviso);
+    color: var(--perigo);
+    font-size: 13.5px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .conversa {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 16px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .msg { max-width: 86%; padding: 8px 12px; border-radius: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .msg .quem { display: block; margin-bottom: 2px; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; opacity: 0.75; }
+  .msg.cliente { align-self: flex-end; background: var(--destaque); color: var(--sobre-destaque); border-bottom-right-radius: 4px; }
+  .msg.agente { align-self: flex-start; background: var(--fundo); border: 1px solid var(--borda); border-bottom-left-radius: 4px; }
+  .evento { margin-top: 6px; color: var(--suave); font: 12px/1.45 ui-monospace, "Cascadia Mono", Consolas, monospace; }
+  .nota { align-self: center; max-width: 92%; text-align: center; color: var(--suave); font-size: 12.5px; }
+
+  .falas { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px 14px 0; border-top: 1px solid var(--borda); }
+  .falas .rotulo { color: var(--suave); font-size: 12.5px; }
+  .falas button { padding: 3px 10px; border-radius: 999px; font-size: 12.5px; }
+  form { display: flex; align-items: flex-end; gap: 8px; padding: 10px 14px 14px; }
+  textarea {
+    flex: 1;
+    min-height: 46px;
+    max-height: 180px;
+    resize: vertical;
+    font: inherit;
+    color: inherit;
+    background: var(--fundo);
+    border: 1px solid var(--borda);
+    border-radius: 10px;
+    padding: 9px 11px;
+  }
+  .oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+  .memoria .sub { padding: 8px 14px 0; }
+  .sonda { margin: 8px 14px 0; padding: 6px 10px; border-radius: 8px; background: var(--etiqueta); color: var(--etiqueta-texto); }
+  .rolagem { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 14px; }
+  .lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+  .cartao { padding: 8px 10px; border: 1px solid var(--borda); border-radius: 10px; font-size: 13.5px; overflow-wrap: anywhere; }
+  .cartao.nova { border-color: var(--destaque); box-shadow: inset 3px 0 0 var(--destaque); }
+  .cartao .fato { margin-top: 4px; white-space: pre-wrap; }
+  .tipo { display: inline-block; padding: 2px 6px; border-radius: 5px; background: var(--etiqueta); color: var(--etiqueta-texto); font: 600 11px/1.4 ui-monospace, "Cascadia Mono", Consolas, monospace; }
+  .selo { margin-left: 6px; color: var(--destaque); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+  .vazio { color: var(--suave); font-size: 13.5px; }
+  .zona { padding: 10px 14px 14px; border-top: 1px solid var(--borda); font-size: 13px; }
+  #confirma { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  #confirma span { flex: 1 1 100%; color: var(--suave); }
+
+  @media (max-width: 880px) {
+    html, body { height: auto; }
+    main { grid-template-columns: 1fr; padding: 12px; }
+    .topo { padding: 12px; }
+    .conversa { min-height: 300px; max-height: 60vh; }
+    .rolagem { max-height: 55vh; }
+  }
+</style>
+</head>
+<body>
+<header class="topo">
+  <div class="titulo">
+    <h1>Demo de memória</h1>
+    <p id="fornecedor">Carregando…</p>
+  </div>
+  <p>Cliente (escopo da memória): <code id="escopo">—</code></p>
+</header>
+
+<main>
+  <section class="painel" aria-label="Conversa com o agente">
+    <div class="barra">
+      <div class="modos" role="group" aria-label="Qual agente responde">
+        <button type="button" id="modo-com" aria-pressed="true">Com memória</button>
+        <button type="button" id="modo-sem" aria-pressed="false">Sem memória</button>
+      </div>
+      <span id="modo-desc" class="dica"></span>
+      <button type="button" id="nova" class="empurra">Nova conversa</button>
+    </div>
+    <div id="erro" class="erro" role="alert" hidden></div>
+    <div id="conversa" class="conversa" role="log" aria-live="polite"></div>
+    <div class="falas">
+      <span class="rotulo">Falas do roteiro:</span>
+      <span id="falas" style="display: contents"></span>
+    </div>
+    <form id="form" autocomplete="off">
+      <label class="oculto" for="texto">Mensagem do cliente</label>
+      <textarea id="texto" rows="2" placeholder="Escreva como o cliente, ou escolha uma fala do roteiro"></textarea>
+      <button type="submit" id="enviar" class="primario">Enviar</button>
+    </form>
+  </section>
+
+  <aside class="painel memoria" aria-label="Memória de longo prazo">
+    <div class="barra">
+      <h2>Memória de longo prazo <span id="contagem" class="contagem"></span></h2>
+      <button type="button" id="atualizar" class="empurra">Atualizar</button>
+    </div>
+    <p class="dica sub">O que o <span id="armazenamento">store</span> guarda sobre este cliente. <span id="atualizado"></span></p>
+    <p id="sonda" class="dica sonda" hidden></p>
+    <p id="mem-erro" class="erro" hidden></p>
+    <div class="rolagem">
+      <ul id="lista" class="lista"></ul>
+      <p id="vazio" class="vazio" hidden>Nenhuma memória gravada para este cliente.</p>
+    </div>
+    <div class="zona">
+      <button type="button" id="excluir" class="perigo">Excluir tudo deste cliente</button>
+      <div id="confirma" hidden>
+        <span>Apaga todas as memórias do escopo (<code id="exclusao">exclusão</code>). Não dá para desfazer.</span>
+        <button type="button" id="excluir-sim" class="perigo cheio">Excluir</button>
+        <button type="button" id="excluir-nao">Cancelar</button>
+      </div>
+    </div>
+  </aside>
+</main>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+
+const DESCRICAO = {
+  com: "Lê e grava a memória de longo prazo.",
+  sem: "Só enxerga a conversa atual.",
+};
+const NOTA_NOVA = {
+  com: "Conversa nova. O agente não recebe o histórico anterior: só a memória de longo prazo.",
+  sem: "Conversa nova. Este agente não tem memória de longo prazo: começa do zero.",
+};
+
+let info = { exclusao: "exclusão" };
+const estado = {
+  modo: "com",
+  conversa: null,   // criada no servidor só quando a primeira mensagem é enviada
+  ocupado: false,
+  base: null,       // memórias que já existiam antes da última mensagem
+  atuais: [],
+  sonda: null,
+  geracao: 0,
+};
+
+// ------------------------------------------------------------------ servidor local
+async function api(caminho, corpo) {
+  const opcoes = corpo === undefined
+    ? {}
+    : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) };
+  let resposta;
+  try {
+    resposta = await fetch(caminho, opcoes);
+  } catch (_) {
+    throw new Error("Sem resposta do servidor local. Ele ainda está rodando no terminal?");
+  }
+  let dados = {};
+  try { dados = await resposta.json(); } catch (_) { /* corpo vazio */ }
+  if (!resposta.ok) {
+    throw new Error((dados.erro || "Erro HTTP " + resposta.status) + (dados.dica ? "\n" + dados.dica : ""));
+  }
+  return dados;
+}
+
+// ------------------------------------------------------------------ conversa
+function rolar() {
+  const c = $("conversa");
+  c.scrollTop = c.scrollHeight;
+}
+
+function nota(texto) {
+  const p = document.createElement("p");
+  p.className = "nota";
+  p.textContent = texto;
+  $("conversa").append(p);
+  rolar();
+  return p;
+}
+
+function formatar(texto) {
+  const seguro = texto.trim().replace(/\n{3,}/g, "\n\n")
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  return seguro.replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>");
+}
+
+function bolha(quem, texto, eventos) {
+  const div = document.createElement("div");
+  div.className = "msg " + quem;
+  const rotulo = document.createElement("span");
+  rotulo.className = "quem";
+  rotulo.textContent = quem === "cliente"
+    ? "Cliente"
+    : (estado.modo === "com" ? "Agente · com memória" : "Agente · sem memória");
+  const corpo = document.createElement("div");
+  corpo.innerHTML = formatar(texto);
+  div.append(rotulo, corpo);
+  for (const ev of eventos || []) {
+    const linha = document.createElement("div");
+    linha.className = "evento";
+    linha.textContent = "↳ " + ev;
+    div.append(linha);
+  }
+  $("conversa").append(div);
+  rolar();
+}
+
+function mostrarErro(mensagem) {
+  $("erro").textContent = mensagem;
+  $("erro").hidden = false;
+}
+
+function limparErro() {
+  $("erro").hidden = true;
+}
+
+function travar(sim) {
+  estado.ocupado = sim;
+  for (const id of ["enviar", "nova", "modo-com", "modo-sem"]) $(id).disabled = sim;
+}
+
+function reiniciarConversa() {
+  estado.conversa = null;
+  $("conversa").replaceChildren();
+  nota(NOTA_NOVA[estado.modo]);
+  $("texto").focus();
+}
+
+function definirModo(modo) {
+  if (estado.ocupado || modo === estado.modo) return;
+  estado.modo = modo;
+  $("modo-com").setAttribute("aria-pressed", String(modo === "com"));
+  $("modo-sem").setAttribute("aria-pressed", String(modo === "sem"));
+  $("modo-desc").textContent = DESCRICAO[modo];
+  limparErro();
+  reiniciarConversa();
+}
+
+async function enviar(texto) {
+  limparErro();
+  travar(true);
+  bolha("cliente", texto);
+  const aguardando = nota("O agente está respondendo…");
+  estado.base = new Set(estado.atuais);   // o que aparecer depois desta mensagem é "nova"
+  try {
+    if (!estado.conversa) {
+      estado.conversa = (await api("/api/conversa", { modo: estado.modo })).conversa;
+    }
+    const r = await api("/api/mensagem", { modo: estado.modo, conversa: estado.conversa, texto });
+    aguardando.remove();
+    bolha("agente", r.texto, r.eventos);
+    if (estado.modo === "com") sondar();
+  } catch (e) {
+    aguardando.remove();
+    mostrarErro(e.message);
+  } finally {
+    travar(false);
+    $("texto").focus();
+  }
+}
+
+// ------------------------------------------------------------------ memória
+function legivel(texto) {
+  if (texto.startsWith("{")) {
+    try {
+      return Object.entries(JSON.parse(texto))
+        .map(([chave, valor]) => chave + ": " + (typeof valor === "string" ? valor : JSON.stringify(valor)))
+        .join("\n");
+    } catch (_) { /* não era JSON */ }
+  }
+  return texto;
+}
+
+function agora() {
+  return "Atualizado às " + new Date().toLocaleTimeString("pt-BR") + ".";
+}
+
+function desenhar(lista) {
+  if (estado.base === null) estado.base = new Set(lista);   // primeira carga: nada é "nova"
+  estado.atuais = lista;
+  const ul = $("lista");
+  ul.replaceChildren();
+  $("vazio").hidden = lista.length > 0;
+  $("contagem").textContent = lista.length ? "(" + lista.length + ")" : "";
+  for (const item of lista) {
+    const li = document.createElement("li");
+    li.className = "cartao";
+    const partes = /^\[([^\]]+)\]\s*([\s\S]*)$/.exec(item);
+    if (partes) {
+      const tipo = document.createElement("span");
+      tipo.className = "tipo";
+      tipo.textContent = partes[1];
+      li.append(tipo);
+    }
+    if (!estado.base.has(item)) {
+      li.classList.add("nova");
+      const selo = document.createElement("span");
+      selo.className = "selo";
+      selo.textContent = "nova";
+      li.append(selo);
+    }
+    const fato = document.createElement("div");
+    fato.className = "fato";
+    fato.textContent = legivel(partes ? partes[2] : item);
+    li.append(fato);
+    ul.append(li);
+  }
+}
+
+async function atualizarMemorias() {
+  try {
+    desenhar((await api("/api/memorias")).memorias);
+    $("mem-erro").hidden = true;
+    $("atualizado").textContent = agora();
+  } catch (e) {
+    $("mem-erro").textContent = "Não foi possível ler a memória.\n" + e.message;
+    $("mem-erro").hidden = false;
+  }
+}
+
+function pararSonda() {
+  estado.geracao += 1;
+  if (estado.sonda) clearTimeout(estado.sonda);
+  estado.sonda = null;
+  $("sonda").hidden = true;
+}
+
+// Depois de cada mensagem: a gravação é assíncrona, então a lista é relida por 90 s
+function sondar() {
+  pararSonda();
+  const minha = estado.geracao;
+  let restante = 90;
+  const avisar = () => {
+    $("sonda").textContent = "A gravação é assíncrona: pode levar cerca de 1 minuto. " +
+      "Relendo a cada 5 s (mais " + restante + " s).";
+    $("sonda").hidden = false;
+  };
+  const passo = async () => {
+    await atualizarMemorias();
+    if (minha !== estado.geracao) return;   // outra mensagem já reiniciou a contagem
+    restante -= 5;
+    if (restante <= 0) return pararSonda();
+    avisar();
+    estado.sonda = setTimeout(passo, 5000);
+  };
+  avisar();
+  estado.sonda = setTimeout(passo, 5000);
+}
+
+function fecharConfirmacao() {
+  $("confirma").hidden = true;
+  $("excluir").hidden = false;
+}
+
+async function excluirTudo() {
+  $("excluir-sim").disabled = true;
+  try {
+    const r = await api("/api/excluir", {});
+    pararSonda();
+    estado.base = new Set();
+    desenhar(r.memorias);
+    $("atualizado").textContent = agora();
+    nota("Memórias do cliente excluídas (" + info.exclusao + (r.resumo ? ", " + r.resumo : "") + "). " +
+         "Excluir a memória não apaga a conversa: ela continua aqui na tela e no histórico do serviço.");
+  } catch (e) {
+    mostrarErro(e.message);
+  } finally {
+    $("excluir-sim").disabled = false;
+    fecharConfirmacao();
+  }
+}
+
+// ------------------------------------------------------------------ início
+$("form").addEventListener("submit", (ev) => {
+  ev.preventDefault();
+  const texto = $("texto").value.trim();
+  if (estado.ocupado || !texto) return;
+  $("texto").value = "";
+  enviar(texto);
+});
+$("texto").addEventListener("keydown", (ev) => {
+  if (ev.key === "Enter" && !ev.shiftKey && !ev.isComposing) {
+    ev.preventDefault();
+    $("form").requestSubmit();
+  }
+});
+$("nova").addEventListener("click", () => {
+  if (estado.ocupado) return;
+  limparErro();
+  reiniciarConversa();
+});
+$("modo-com").addEventListener("click", () => definirModo("com"));
+$("modo-sem").addEventListener("click", () => definirModo("sem"));
+$("atualizar").addEventListener("click", atualizarMemorias);
+$("excluir").addEventListener("click", () => {
+  $("excluir").hidden = true;
+  $("confirma").hidden = false;
+});
+$("excluir-nao").addEventListener("click", fecharConfirmacao);
+$("excluir-sim").addEventListener("click", excluirTudo);
+
+(async function iniciar() {
+  $("modo-desc").textContent = DESCRICAO.com;
+  try {
+    info = await api("/api/info");
+    document.title = "Demo de memória · " + info.fornecedor;
+    $("fornecedor").textContent = info.fornecedor;
+    $("escopo").textContent = info.escopo;
+    $("armazenamento").textContent = info.armazenamento;
+    $("exclusao").textContent = info.exclusao;
+    $("modo-sem").hidden = !info.sem_memoria;
+    for (const fala of info.falas) {
+      const botao = document.createElement("button");
+      botao.type = "button";
+      botao.textContent = fala.rotulo;
+      botao.title = fala.texto;
+      botao.addEventListener("click", () => {
+        $("texto").value = fala.texto;
+        $("texto").focus();
+      });
+      $("falas").append(botao);
+    }
+  } catch (e) {
+    mostrarErro(e.message);
+  }
+  reiniciarConversa();
+  atualizarMemorias();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "demo-memoria"
+version = "0.1.0"
+description = "Módulo 7 · Demo — memória de agentes em dois fornecedores (Foundry e Agent Platform), um caso"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["python-dotenv>=1.0"]
+
+[project.optional-dependencies]
+foundry = ["azure-ai-projects>=2.3.0", "azure-identity"]
+agentplatform = ["google-cloud-agentplatform[runtimes,adk]", "google-adk"]
+all = ["demo-memoria[foundry,agentplatform]"]
+dev = ["pytest>=8"]
+
+[project.scripts]
+demo-memoria = "demo_memoria.__main__:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+demo_memoria = ["*.html"]   # a página do passo web
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
